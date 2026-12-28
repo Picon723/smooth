@@ -40,6 +40,13 @@ pub fn run(args: &[String]) -> Result<()> {
         gfx.shared.set_locale(smooth_core::i18n::tag());
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
         let mut st = demo(!has("light"), val("wall"), val("accent").and_then(Color::parse));
+        if has("temperature") {
+            st.cfg.bar.cpu_temperature = true;
+            st.cpu_temperature = os::temperature::Monitor::open().and_then(|monitor| monitor.read()).map(|r| (r, Instant::now()));
+            eprintln!("Thermal zone: {:?}", st.cpu_temperature.map(|(reading, _)| reading));
+        } else {
+            st.cfg.bar.cpu_temperature = false;
+        }
         let name = args.first().map_or("bar", |s| s.as_str());
         if name == "layers" {
             let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));

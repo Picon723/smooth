@@ -35,6 +35,7 @@ pub enum Msg {
     Tray(os::tray::Event),
     Windows(os::wins::Change),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
+    Temperature(Option<smooth_core::temperature::Reading>),
     Copied(Copied),
     /// The pointer moves with something dragged out of the stash.
     Dragged,
@@ -196,6 +197,7 @@ fn keep_picture(p: &Pixels, png: Option<&[u8]>, from: &str) -> Option<Copied> {
 
 #[derive(Clone, Copy)]
 pub struct StatsAsk {
+    pub temperature: bool,
     pub disks: bool,
     pub disk_activity: bool,
     pub top: Option<bool>,
@@ -207,6 +209,7 @@ pub fn stats(link: &Link) -> Sender<StatsAsk> {
     let link = link.clone();
     thread("stats", move || {
         let mut s = os::stats::Sampler::default();
+        let mut monitor = None;
         while let Ok(mut ask) = rx.recv() {
             while let Ok(next) = rx.try_recv() {
                 ask = next;
@@ -220,6 +223,36 @@ pub fn stats(link: &Link) -> Sender<StatsAsk> {
                 }
             };
             link.send(Msg::Stats(now, list));
+            if ask.temperature {
+                let tx = monitor.get_or_insert_with(|| temperature(link.clone()));
+                let _ = tx.try_send(());
+            } else {
+                monitor = None;
+            }
+        }
+    });
+    tx
+}
+
+// Firmware queries must never hold up the other statistics.
+fn temperature(link: Link) -> std::sync::mpsc::SyncSender<()> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    thread("temperature", move || {
+        let mut monitor = None;
+        let mut retry = Instant::now();
+        while rx.recv().is_ok() {
+            if Instant::now() < retry {
+                continue;
+            }
+            if monitor.is_none() {
+                monitor = os::temperature::Monitor::open();
+            }
+            let value = monitor.as_ref().and_then(os::temperature::Monitor::read);
+            if value.is_none() {
+                retry = Instant::now() + Duration::from_secs(30);
+                monitor = None;
+            }
+            link.send(Msg::Temperature(value));
         }
     });
     tx

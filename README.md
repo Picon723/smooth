@@ -132,6 +132,18 @@ Needs Windows 11 on x64. So far it has run on one build of Windows, 26300.
 it. Smooth is back within a second or two, with the timer still running. If the new version does not start, the old one takes its place
 again. Nothing is installed without that click, and *Settings → About* has a switch to stop looking.
 
+## Temperature on the bar
+
+The processor island shows a temperature beside CPU load by default. Turn it on or off under
+*Settings → Bar → Islands → Temperature* when *Processor* is enabled.
+
+Smooth uses the local Windows thermal zone performance counters. It shows the warmest zone
+explicitly named CPU by the firmware, or the warmest available zone if Windows provides no
+CPU-specific zone. The bar shows only the value in °C. The processor panel labels the source
+as *CPU* or *System*. A system reading may cover several components.
+The bar highlights readings from 75 °C in amber and from 90 °C in red. These are display
+thresholds, not hardware limits. A dash means Windows has no usable reading. No additional software or network connection is required.
+
 ## What it costs
 
 Release build, Ryzen 7 9800X3D, Radeon RX 7900 XTX, Windows 11 build 26300, December 2026:

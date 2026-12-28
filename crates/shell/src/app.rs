@@ -566,6 +566,7 @@ impl App {
                 let bar = self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here);
                 let disk_bar = bar && self.st.cfg.bar.order.contains(&Island::Disk);
                 let ask = StatsAsk {
+                    temperature: self.st.cfg.bar.cpu_temperature && (widget == Some(Island::Cpu) || bar && self.st.cfg.bar.order.contains(&Island::Cpu)),
                     disks: widget == Some(Island::Disk) || disk_bar,
                     disk_activity: widget == Some(Island::Disk) || disk_bar && self.st.cfg.bar.disk == DiskShows::Activity,
                     top: match widget {
@@ -1001,7 +1002,14 @@ impl App {
                     self.after(Tick::Cover, 300);
                 }
             }
+            Msg::Temperature(value) => {
+                st.cpu_temperature = value.map(|c| (c, Instant::now()));
+                self.dirty |= topic::STATS;
+            }
             Msg::Stats(s, top) => {
+                if !st.cfg.bar.cpu_temperature || st.cpu_temperature.is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(5)) {
+                    st.cpu_temperature = None;
+                }
                 st.cpu.push_back(s.cpu);
                 st.traffic.push_back((s.down as f32, s.up as f32));
                 while st.cpu.len() > 60 {

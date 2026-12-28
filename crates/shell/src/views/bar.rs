@@ -90,6 +90,7 @@ fn detail(st: &State, i: Island) -> String {
     let s = &st.stats;
     match i {
         Island::Memory if s.mem_total > 0 => format!("{}, {}", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)),
+        Island::Cpu if st.cfg.bar.cpu_temperature => format!("{}, {}", percent(s.cpu), cpu_temperature(st)),
         Island::Cpu => percent(s.cpu),
         Island::Disk => s.disks.first().map_or(String::new(), |d| match st.cfg.bar.disk {
             DiskShows::Free => format!("{}: {}", d.letter, tr("{} free").replace("{}", &bytes(d.free))),
@@ -148,6 +149,13 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
 fn on_bar(st: &State) -> impl Iterator<Item = (&smooth_core::usage::Plan, smooth_core::usage::Window)> {
     let seats = smooth_core::usage::seats(&st.cfg.ai, &st.accounts);
     st.accounts.iter().zip(seats).filter(|x| x.1 == smooth_core::config::Seat::Bar).filter_map(|(p, _)| Some((p, p.main(st.cfg.ai.number, utc(st))?)))
+}
+
+pub fn cpu_temperature(st: &State) -> String {
+    if !st.cfg.bar.cpu_temperature {
+        return String::new();
+    }
+    st.cpu_temperature.map_or_else(|| "— °C".into(), |(r, _)| format!("{} {} °C", if r.cpu { "CPU" } else { tr("System") }, r.celsius))
 }
 
 pub fn percent(v: f32) -> String {
@@ -337,6 +345,16 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.icon(g::CPU, 15.0, c.dim);
             f.gap(7.0);
             f.sized(&percent(v), "88%", 13.0, 600, c.text);
+            if st.cfg.bar.cpu_temperature {
+                f.gap(6.0);
+                let color = match st.cpu_temperature.map(|(r, _)| r.celsius) {
+                    Some(90..) => c.bad,
+                    Some(75..) => c.warn,
+                    _ => c.dim,
+                };
+                let degrees = st.cpu_temperature.map_or_else(|| "— °C".into(), |(r, _)| format!("{} °C", r.celsius));
+                f.sized(&degrees, "108 °C", 12.5, 400, color);
+            }
             f.gap(8.0);
             f.add(52.0, |ui, r| {
                 let mut h: Vec<f32> = st.cpu.iter().copied().collect();
